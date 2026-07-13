@@ -1,0 +1,6 @@
+This is a test text. We store some text here.
+ 
+Charset for non-ASCII characters have to be UTF-8 (otherwise there is no way to detect in most cases). 
+Example of non-ASCII: Русский!
+
+EOF
