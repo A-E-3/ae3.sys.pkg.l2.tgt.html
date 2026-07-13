@@ -79,9 +79,7 @@ public abstract class XhtmlDomTargetContext extends TargetContextAbstract<XhtmlD
 		XhtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.VERSION, "1.0");
 		XhtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.METHOD, "xml");
 		XhtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.MEDIA_TYPE, "application/xhtml+xml");
-		XhtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.DOCTYPE_PUBLIC, "-//W3C//DTD XHTML 1.0 Transitional//EN");
-		XhtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.DOCTYPE_SYSTEM, "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd");
-		
+
 		/** <= JAVA8 <code>
 		formatHtmlCompact = new OutputFormat();
 		XhtmlDomTargetContext.formatHtmlCompact.setOmitXMLDeclaration(false);
