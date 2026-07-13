@@ -2,6 +2,7 @@ Name: ae3.sys.pkg.l2.tgt.html
 Info: AE3 L2 Media Target: HTML
 Requires: \
 	ae3.sdk \
+	ae3.web \
 
 Provides: \
 	ae3.sys.l2.tgt.html \
