@@ -25,6 +25,7 @@ AE3 L2 media target for HTML output. Contains **two separate, independently-impl
 
 ## Gotchas
 
+- **`resources/lib/ae3/html.js`'s `makeDataTableReply(query, layout)` referenced an undefined `name`** — fixed this session by adding `const name = layout.name || 'data';` before the `name + ".html"` reply-filename concatenation. Kept as plain string concatenation, matching this file's existing style (not a template literal). Same bug, same fix shape, in `ae3.sys.pkg.l2.tgt.pdf`'s `pdf.js`.
 - **`project.inf`'s `Provides:` is a single entry, `ae3.sys.l2.tgt.html`** — not the 3-entry shape (`ae3.pkg.tgt.X` / `ae3.sys.l2.tgt.X` / `ae3.sys.pkg.tgt.X`) that `ae3.sys.pkg.l2.tgt.xml`'s `project.inf` uses. Across all real `project.inf` files in this workspace, `l2.tgt.xml` is the only unit using the 3-entry shape — every other unit uses a single short descriptive name. Treat the 3-entry shape as `l2.tgt.xml`'s own choice, not a system convention — don't propagate it to other units without independent confirmation. `ae3.sys.l2.tgt.html` matches this unit's own `package.json` `name` and is independently referenced by `ae3.sys.pkg.l2.tgt.dhtml`'s `package.json`.
 - `.gitignore`/`.project`/`.classpath`/`project.inf` are present, modeled on this unit's own layout (used as the template for several sibling `l2.tgt.*` units — see their CLAUDE.md files).
 - 6 tracked `.class` files under `bin/xhtml`, more under `bin/html` — not yet cleaned up (`git rm --cached` needed, not a `.gitignore` fix).
