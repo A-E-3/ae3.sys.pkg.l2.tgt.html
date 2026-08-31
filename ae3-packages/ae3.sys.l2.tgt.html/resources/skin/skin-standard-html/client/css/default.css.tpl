@@ -1,5 +1,5 @@
 /* <%FINAL: 'text/css' %><%FORMAT: 'css' %><%= '/' + '*' %> */
-{
+* {
 	margin: 0;
 	padding: 0;
 }
