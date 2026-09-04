@@ -1,7 +1,0 @@
-{
-	layout : "intl",
-	value : {
-		en : "Русский. This is HTML renderer.",
-		ru : "Это HTML рендерер."
-	}
-}
