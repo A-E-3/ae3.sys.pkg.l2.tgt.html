@@ -5,23 +5,27 @@ Team-owned. Durable findings/gotchas for this repo, not investigation narration.
 ## For keeper-ae3
 
 - **Static-initializer order-bug pattern**: watch for `Properties.setProperty(...)` calls placed before the target `Properties` field's own `new Properties()` assignment — a residue of an old `OutputFormat`-to-`Properties`/`OutputKeys` migration; commented-out old code nearby is often a marker of the same migration. One instance in `XhtmlDomTargetContext` is fixed — **not yet verified by an actual build/run**.
-- **The YUI script tag branches on protocol and returns the same URL on both branches.**
-  `ae3-packages/ae3.sys.l2.tgt.html/resources/skin/skin-standard-html/skin/html-page.tpl` lines 261
-  to 267 build the tag inside `if (useYUI)`. Lines 263 to 265 test
-  `request.protocolVariant.toLowerCase() === 'https'`, and both arms yield
-  `http://yui.yahooapis.com/3.18.1/build/yui/yui-min.js`. Line 264 carries `// not local yet`.
-  On an https page that is mixed content, which a browser blocks. `useYUI` is off unless page content
-  passes `useYUI: true`, a request sets `__use_yui`, or a skin setting turns it on. No
-  `skin.settings.xml` in `/Volumes/workspace/myx` sets it. The same seven copies of this file carry the
-  block at the same lines and the same md5 `cab2cbbd4b77f72683b2fb0f3d9551f6`: this project, both
-  `acm-cvs` axioms, two `ae3-share` trees, and two build scratch trees. A different skin does vendor
-  YUI: `acm-cvs/sys-current/resources/skin/vlapan-default/$files/yui/3.2.0/yui/yui-min.js`, at 3.2.0
-  against this file's 3.18.1. *Re-measured 2026-11-09 from source; not reproduced in a page render.*
+- **The YUI script tag that branched on protocol and returned the same remote URL on both branches is
+  removed from `html-page.tpl`.** It stood at
+  `ae3-packages/ae3.sys.l2.tgt.html/resources/skin/skin-standard-html/skin/html-page.tpl:261-267`, and
+  both arms yielded `http://yui.yahooapis.com/3.18.1/build/yui/yui-min.js`, which a browser blocks as
+  mixed content on an https page. The routed decision's Route C deletes the block, the `var useYUI`
+  computation that only it read, and the `useYUI` row in the file's own leading content-option comment.
+  The file is now 365 lines at md5 `062b309dc4c41455cb0520c6e3018af1`, 22 lines lighter. Rendered through
+  `AcmTplLanguageImpl` with an https request and `useYUI: true`, the head region emitted the tag before the
+  change and emits no `yui` occurrence after it, and the two bodies are byte-identical once that one tag is
+  removed. Not measured: a whole-file render, because this project's template opens a `FINAL` tag whose
+  reply path blocks outside a full boot. Four copies of the block stand unchanged at md5
+  `cab2cbbd4b77f72683b2fb0f3d9551f6`: `acm-cvs/sys-current`, `acm-cvs/sys-release`,
+  `ae3-share/ae3-distro/common/packages-all` and `ae3-share/ae3-distro/common/ae3-data`. The sibling
+  `template-html-page.html.tpl` in this skin documented `useYUI` as a content option, and that row is now
+  removed too: 11 lines lighter, 317 lines at md5 `25c1705e544aa6120fea1800e53a9f61`, with `yui` occurring
+  0 times in it. The table around the gap is intact.
 - **A local YUI fix here needs a payload added to this skin first, and 3.2.0 is the only version present.**
-  The jQuery block three lines above is the working precedent: `html-page.tpl:244` answers `https` with
+  The jQuery block above it is the working precedent: `html-page.tpl:241-244` answers `https` with
   `/!/skin/skin-standard-html/$files/jquery-<version>.min.js`, and this skin's `$files` folder holds all
-  four jQuery builds it can name. Its `$files` holds no YUI at all, which is what line 264's
-  `// not local yet` records. The 3.2.0 copy exists only in `vlapan-default`'s own `$files`, so a
+  four jQuery builds it can name. Its `$files` holds no YUI at all, which the removed block's own
+  `// not local yet` comment recorded. The 3.2.0 copy exists only in `vlapan-default`'s own `$files`, so a
   `/!/skin/vlapan-default/...` path would tie this skin's page to another skin that a page may not
   have: `ae3.sdk`'s `TargetInterfaceAbstract.onQuery` (`:74`, `skin/` at `:84`) sends `/!/skin/<name>/`
   to `SkinScanner.getSystemSkinner(<name>)` at `:92`, which answers only for a skin that is deployed.
@@ -181,8 +185,8 @@ Team-owned. Durable findings/gotchas for this repo, not investigation narration.
 
 - **The YUI block is off in every shipped tree, and the local 3.2.0 copy can be served under this skin.**
   Measured 2026-11-09 from source, not from a page render. The block sits at
-  `ae3-packages/ae3.sys.l2.tgt.html/resources/skin/skin-standard-html/skin/html-page.tpl:261-267`, and
-  lines 264 and 265 carry the identical remote URL.
+  `ae3-packages/ae3.sys.l2.tgt.html/resources/skin/skin-standard-html/skin/html-page.tpl:261-267` before
+  the removal above, and lines 264 and 265 carried the identical remote URL.
   - Nothing shipped turns it on. The only `__use_yui` anywhere is a manual test link at
     `/Volumes/workspace/myx/acm-cvs/sys-current/resources/skin/skin-jsclient/test/debug.html:56`. No
     page content sets `useYUI: true` across `acm-cvs/sys-current`, `acm-com.vlapan`, `acm-local-private`,
