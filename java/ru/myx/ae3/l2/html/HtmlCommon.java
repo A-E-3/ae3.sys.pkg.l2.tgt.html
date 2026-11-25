@@ -85,7 +85,7 @@ public final class HtmlCommon {
 					// "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd",
 					"http://www.w3.org/TR/REC-html40/loose.dtd" );
 			
-			return implementation.createDocument( "http://www.w3.org/1999/xhtml", "html", docType );
+			return implementation.createDocument( null, "html", docType );
 			
 		} catch (final ParserConfigurationException e) {
 			throw new RuntimeException( e );

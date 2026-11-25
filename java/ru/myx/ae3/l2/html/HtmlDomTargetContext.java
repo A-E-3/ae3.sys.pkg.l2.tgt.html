@@ -77,8 +77,8 @@ public abstract class HtmlDomTargetContext<T extends HtmlDomTargetContext<?>> ex
 		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
 		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
 		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.STANDALONE, "yes");
-		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.VERSION, "1.0");
-		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.METHOD, "xml");
+		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.METHOD, "html");
+		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.VERSION, "4.0");
 		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.MEDIA_TYPE, "text/html");
 		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.DOCTYPE_PUBLIC, "-//W3C//DTD HTML 4.01 Transitional//EN");
 		HtmlDomTargetContext.formatHtmlCompact.setProperty(OutputKeys.DOCTYPE_SYSTEM, "http://www.w3.org/TR/html4/loose.dtd");
@@ -102,8 +102,8 @@ public abstract class HtmlDomTargetContext<T extends HtmlDomTargetContext<?>> ex
 		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
 		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
 		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.STANDALONE, "yes");
-		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.VERSION, "1.0");
-		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.METHOD, "xml");
+		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.VERSION, "4.0");
+		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.METHOD, "html");
 		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.MEDIA_TYPE, "text/html");
 		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.DOCTYPE_PUBLIC, "-//W3C//DTD HTML 4.01 Transitional//EN");
 		HtmlDomTargetContext.formatHtmlReadable.setProperty(OutputKeys.DOCTYPE_SYSTEM, "http://www.w3.org/TR/html4/loose.dtd");

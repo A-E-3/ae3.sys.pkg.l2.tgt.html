@@ -4,73 +4,11 @@ Team-owned. Durable findings/gotchas for this repo, not investigation narration.
 
 ## For keeper-ae3
 
+- **The HTML serializer has to write HTML, and it did not.** `HtmlDomTargetContext`'s two `Properties` sets held `METHOD "xml"` and `VERSION "1.0"` at lines 80-81 and 105-106, and `HtmlCommon.createHtmlDocument` created the document in the XHTML namespace at line 88. The XML method self-closes an empty `script` element and escapes script and style text, so `&&` reached a browser as `&amp;&amp;`. All three now read `METHOD "html"`, `VERSION "4.0"` and `createDocument(null, ...)`. Measured on `TestHtml`'s own page: before, 3236 bytes with an XML declaration, one `xmlns`, and 11 escaped references inside the single style block; after, 3082 bytes with none of the three, and the element sequence identical. `XhtmlDomTargetContext` keeps its XHTML namespace and is untouched, which is why the namespace change lands in `HtmlCommon` rather than in every `createDocument` caller.
+- **`TestHtml` opens the rendered page in a desktop browser.** `TestHtml.java:65` calls `Engine.createProcess`, which builds a `ProcessBuilder` over `open` and `xdg-open` (`ae3.api/java/ru/myx/ae3/Engine.java:274`). A headless run needs that line removed from a sandbox copy, or the page loaded through an offscreen WebKit probe.
+
 - **Static-initializer order-bug pattern**: watch for `Properties.setProperty(...)` calls placed before the target `Properties` field's own `new Properties()` assignment — a residue of an old `OutputFormat`-to-`Properties`/`OutputKeys` migration; commented-out old code nearby is often a marker of the same migration. One instance in `XhtmlDomTargetContext` is fixed — **not yet verified by an actual build/run**.
-- **The YUI script tag that branched on protocol and returned the same remote URL on both branches is
-  removed from `html-page.tpl`.** It stood at
-  `ae3-packages/ae3.sys.l2.tgt.html/resources/skin/skin-standard-html/skin/html-page.tpl:261-267`, and
-  both arms yielded `http://yui.yahooapis.com/3.18.1/build/yui/yui-min.js`, which a browser blocks as
-  mixed content on an https page. The routed decision's Route C deletes the block, the `var useYUI`
-  computation that only it read, and the `useYUI` row in the file's own leading content-option comment.
-  The file is now 365 lines at md5 `062b309dc4c41455cb0520c6e3018af1`, 22 lines lighter. Rendered through
-  `AcmTplLanguageImpl` with an https request and `useYUI: true`, the head region emitted the tag before the
-  change and emits no `yui` occurrence after it, and the two bodies are byte-identical once that one tag is
-  removed. Not measured: a whole-file render, because this project's template opens a `FINAL` tag whose
-  reply path blocks outside a full boot. Four copies of the block stand unchanged at md5
-  `cab2cbbd4b77f72683b2fb0f3d9551f6`: `acm-cvs/sys-current`, `acm-cvs/sys-release`,
-  `ae3-share/ae3-distro/common/packages-all` and `ae3-share/ae3-distro/common/ae3-data`. The sibling
-  `template-html-page.html.tpl` in this skin documented `useYUI` as a content option, and that row is now
-  removed too: 11 lines lighter, 317 lines at md5 `25c1705e544aa6120fea1800e53a9f61`, with `yui` occurring
-  0 times in it. The table around the gap is intact.
-- **A local YUI fix here needs a payload added to this skin first, and 3.2.0 is the only version present.**
-  The jQuery block above it is the working precedent: `html-page.tpl:241-244` answers `https` with
-  `/!/skin/skin-standard-html/$files/jquery-<version>.min.js`, and this skin's `$files` folder holds all
-  four jQuery builds it can name. Its `$files` holds no YUI at all, which the removed block's own
-  `// not local yet` comment recorded. The 3.2.0 copy exists only in `vlapan-default`'s own `$files`, so a
-  `/!/skin/vlapan-default/...` path would tie this skin's page to another skin that a page may not
-  have: `ae3.sdk`'s `TargetInterfaceAbstract.onQuery` (`:74`, `skin/` at `:84`) sends `/!/skin/<name>/`
-  to `SkinScanner.getSystemSkinner(<name>)` at `:92`, which answers only for a skin that is deployed.
-  A second handler answers the same prefix. `SkinnerAbstract.onQuery` at `:642` reads the `!/`
-  keyword space at `:656`, takes `skin` at `:667` and resolves the name at `:673`.
-  A name it holds none of answers `Bad skin chooser request, not found: <name>` at `:674-679`.
-  `TargetInterfaceAbstract.java:94` records the duplication as
-  `FIXME: SkinNewAbstract contains similar code!`.
-  Measured across `/Volumes/workspace/myx` on 2026-11-09: every `$files/yui` directory holds
-  `3.2.0` and nothing else, so no local `3.18.1` and no local `2.8` exists. Three 3.2.0 trees do,
-  `acm-cvs/sys-current`, `acm-cvs/sys-release` and `acm-com.vlapan`, and their `yui/yui-min.js` are
-  byte-identical at md5 `5d0776ec4b13c3c42c1503ce4600b3c1`. The acm-side pins that name YUI 2's
-  `reset-fonts-grids` rollup cannot simply be pointed at this copy either: 3.2.0 ships
-  `cssreset/reset-min.css` 859 bytes, `cssfonts/fonts-min.css` 437 and `cssgrids/grids-min.css` 1458
-  as three separate files, and holds no `reset-fonts-grids` file, so that rollup would be three
-  links rather than one.
-- **The acm-side YUI pins split three ways, not two.** Measured 2026-11-09 over
-  `/Volumes/workspace/myx/acm-com.vlapan`, outside the vendored copy: 23 live lines name the host, and
-  a 24th at `vlapan-example.ecma:8` is commented out. Thirteen are scheme files and ten are templates.
-  - `VlapanRicheditYUI.scheme` and `VlapanRicheditYUISimple.scheme` ask for YUI 2 modules, and the
-    3.2.0 copy holds none of `yahoo-dom-event`, `element`, `container_core`, `menu` or `button`.
-    `VlapanRicheditYUISimple.scheme:27` also asks for `editor/simpleeditor-min.js`, which the copy does
-    not hold either. These stay on the remote pin or move to YUI 3.
-  - `assets/skins/sam/skin.css` does resolve inside the copy, at 21,397 bytes, but it is a YUI 3
-    widget-and-console stylesheet, not YUI 2's sam skin.
-  - `VlapanRequireYUICSS.scheme` is already local-capable. Its `version` defaults to `3.2.0` and its
-    `local` branch builds `/$files/yui/<version>/css<item>/<item>-min` for `reset`, `base`, `fonts` and
-    `grids`, and all four files are in the copy. `html-page.tpl:205` appends `.css` to any entry that
-    starts with neither `http` nor `/`.
-  - That branch fires off HTTP, not only when a caller asks. `VlapanRequire.scheme:16` reads
-    `this.preferLocal = Request.getProtocolName() == "HTTP" ? preferLocal : true;`, and the transports
-    answer `"HTTP"` and `"HTTPS"` at `QueryHttp.java:111` and `QueryHttps.java:111`. The interface's own
-    contract at `ae3.api/java/ru/myx/ae3/base/BaseMessage.java:112` allows a null, which also takes the
-    branch. No skin in the project passes `local` or `version`: the four callers are
-    `vlapan-default.ecma:3`, `vlapan-site.ecma:50`, `vlapan-hcard/page.200.ecma:6` and
-    `vlapan-example.ecma:3`.
-  - `/$files/...` reaches the rendering skin's own folder first, then up its prototype chain. Read by
-    `keeper-acm` in source 2026-11-09 and confirmed here. `SkinnerVfsAbstract.java:277` catches
-    `$files/` and resolves it against `this.folder` at `:229-231`, the skin root set at `:94-97`.
-    `SkinnerSimpleHtmlVfsAbstract.java:536-539` passes it up rather than answering it, and
-    `SkinnerAbstract.java:772-780` sends it to the prototype skinner's `onQuery`. `html-page.tpl:207-208`
-    sends a `/`-prefixed entry through `request.urlBase`, and lines 376 and 377 emit the same
-    `urlBase + "/$files/favicon.ico"` shape. So an `vlapan-default` descendant with no favicon of its
-    own renders `skin-standard-html`'s 1,406-byte file, and `vlapan-wiki` renders `vlapan-site`'s
-    2,238-byte one.
+- **`/$files/...` reaches the rendering skin's own folder first, then up its prototype chain.** `SkinnerVfsAbstract.java:277` catches `$files/` and resolves it against `this.folder` at `:229-231`, the skin root set at `:94-97`. `SkinnerSimpleHtmlVfsAbstract.java:536-539` passes it up rather than answering it, and `SkinnerAbstract.java:772-780` sends it to the prototype skinner's `onQuery`. `html-page.tpl:207-208` sends a `/`-prefixed entry through `request.urlBase`, and lines 376 and 377 emit the same `urlBase + "/$files/favicon.ico"` shape. So a `vlapan-default` descendant with no favicon of its own renders `skin-standard-html`'s 1,406-byte file, and `vlapan-wiki` renders `vlapan-site`'s 2,238-byte one.
 - **Which skinner serves `vlapan-wiki` is measured; which share routes a request to it is not.** The
   skinner is `SkinnerHierarchyVfs`, on three facts that agree. `skin.settings.xml:4` declares
   `<type>HIERARCHY</type>`. `SkinScanner.java:196-199` reads that declared type and hands it to
@@ -183,32 +121,124 @@ Team-owned. Durable findings/gotchas for this repo, not investigation narration.
     The `html-page.tpl` the fourth hop reaches has 7 copies across the place, and exactly one under
     `acm-cvs/sys-current/resources/skin`.
 
-- **The YUI block is off in every shipped tree, and the local 3.2.0 copy can be served under this skin.**
-  Measured 2026-11-09 from source, not from a page render. The block sits at
-  `ae3-packages/ae3.sys.l2.tgt.html/resources/skin/skin-standard-html/skin/html-page.tpl:261-267` before
-  the removal above, and lines 264 and 265 carried the identical remote URL.
-  - Nothing shipped turns it on. The only `__use_yui` anywhere is a manual test link at
-    `/Volumes/workspace/myx/acm-cvs/sys-current/resources/skin/skin-jsclient/test/debug.html:56`. No
-    page content sets `useYUI: true` across `acm-cvs/sys-current`, `acm-com.vlapan`, `acm-local-private`,
-    `acm-base-api` and the `ae3.*` projects. No `skin.settings.xml` under
-    `acm-cvs/sys-current/resources/skin` names it, and nothing under `acm-cvs/sys-current/settings` does.
-    So the mixed-content fault cannot fire on shipped content today.
-  - The 3.2.0 copy builds its module base from its own script tag, so a local path needs no edit inside
-    the copy. `yui/yui.js:229` is `getBase`, whose first pattern is `/^(.*)yui\/yui([\.\-].*)js(\?.*)?$/`
-    and which reads the script elements and keeps the part before `yui/yui-min.js`. The
-    `l="http://yui.yahooapis.com/"` constant at `yui/yui-min.js:8` is that base's fallback for a failed
-    match, not a per-module URL, and it is the file's only occurrence of the host.
-  - The shape a module is fetched in is `<module>/<module>-min.js`: `loader/loader.js:226`'s `_path`
-    builds `dir + '/' + file + '-min'`, and `loader/loader-base.js:2049`'s `_url` prepends the base.
-    Fifty-seven of the copy's 63 module directories hold that file. The six that do not are CSS-only:
-    `assets`, `cssbase`, `cssfonts`, `cssgrids`, `cssgrids-deprecated`, `cssreset`.
-  - The cost of that route is the payload: 11 MB, 1,042 files, 855 of them `.js`, against this skin's
-    five-entry `$files` folder. It is 3.2.0 against this template's 3.18.1, so a page needing a 3.18
-    module that 3.2.0 lacks still breaks.
-  - No third state exists. No local 3.18.1 is under `/Volumes/workspace/myx`, and the object answers 404
-    over https. So the choice is a locally served 3.2.0, a payload nobody holds, or dropping the remote
-    URL and having the block serve nothing.
-
 ## For keeper-acm / magic-frontender
 
 - **Universal `* { padding: 0 }` reset broke nested-list indentation, fixed.** `resources/skin/skin-standard-html/client/css/default.css.tpl` (the shared, cross-skin CSS reset loaded on every AE3 page) zeroed `padding` universally — this also strips `ul`/`ol`'s browser-default `padding-left`, the only thing indenting nested lists, flattening every nesting level to the same visual indent. Fixed: dropped `padding` from the universal reset, keeping only `margin: 0` universal (matches Josh Comeau's modern CSS reset, which never zeroes padding on any element specifically). Verified via real WKWebView computed-style check: before, all nesting levels sat at the same 20px left edge; after, 0→40→40→80px, increasing monotonically per depth. General CSS-reset gotcha: `magic-frontender`'s own Domain knowledge.
+
+## Every render-target test entry opens its output on the desktop (measured 2026-11-18)
+
+`Engine.createProcess` opens a file through the desktop default handler. It is declared at
+`/Volumes/workspace/myx/ae3.api/java/ru/myx/ae3/Engine.java:274`, with seven attempts at `:290`,
+`:299`, `:308`, `:317`, `:326`, `:335` and `:344`: the file itself, `see`, `xdg-open`, `gnome-open`,
+`open`, `cmd /c start`, then the file again.
+
+On this host `command -v` finds `/usr/bin/open` and finds `see`, `xdg-open`, `gnome-open` and `cmd`
+absent, with a known-absent name as the control (checked 2026-11-18 20:50 +0200). So the `:326` arm
+is the one a run reaches, and it puts one window on the human-owner's desktop. No output of the run
+shows it. That arm is reached is reasoned from those four presences: no entry was run.
+
+Five render-target test entries call it from their own `main()`:
+
+- `TestHtml.java:66`, inside `if (i == 0)` at `:65` and the loop at `:50`, so once per run.
+- `TestDhtml.java:62`, `TestXml.java:33`, `TestXls.java:33` and `TestText.java:32`, each unconditional.
+
+**Do not run these five entries as they stand.** Render through a sandbox copy with that one line
+removed, or through an offscreen WebKit probe. Change only the sandbox copy.
+
+A sixth call sits outside the render-target projects, at
+`/Volumes/workspace/myx/ae3.test/test/ru/myx/ae3/l2/pdf/test/TestPdf.java:75`. It is live.
+It sits in the `else` branch of `if (Engine.createRandom( 2 ) == 1)` at `:53`. So a run reaches it
+about one time in two.
+
+An earlier version of this section said that launch sat inside `if (false) {` at `:26`, closing at
+`:76`, and so never ran. Both ends of that range were wrong. The `if (false)` block closes at `:43`,
+before the branch that holds the launch. Measured 2026-11-19 18:51 +0200 two ways, each with a control:
+
+- Counting brace depth over the file closes `:26`'s block at `:43` and puts the launch in the `:53`
+  block.
+- `javap -p -c` on `ae3.test/bin/ru/myx/ae3/l2/pdf/test/TestPdf.class` finds `Engine.createProcess`
+  at bytecode 224, reached from the `if_icmpne 129` branch. Its `System.setProperty` count is `0`,
+  where the source holds four at `:34` to `:37` inside the dead block. `TestHtml.class`, whose block is live, gives
+  `4` under the same probe.
+
+`ae3.sys.pkg.l2.tgt.text` holds no `MAGIC.md`, so its own entry's record lives here until that file
+can be created. `--magic-section-upsert` refuses a path with no file behind it.
+
+All five render-target entries are byte-identical between `/Volumes/workspace/myx` and
+`/Volumes/ws-2017/myx-work/source/ae3`. `TestHtml.java` is md5 `e4f7b80e3335320ad7fb43cf5687a466` in
+both.
+
+This section corrects the `TestHtml` bullet in `## For keeper-ae3`. That bullet gives `TestHtml.java:65`
+as the createProcess site and names `open` and `xdg-open` as the whole method. `:65` is the
+`if (i == 0)` line, the call is at `:66`, and the method carries seven attempts.
+
+## Every render-target test entry shares one argument-count chooser (measured 2026-11-19)
+
+`TestDhtml.java:55-59`'s chooser is not one file's. Nine render-target test entries pick their input by argument count, in ten blocks. A call passing two arguments renders the engine's documentation in every one of them without saying so.
+
+Eight blocks are the same text, whitespace-normalised md5 `732ca257da1ff2332db28a24ffd84055`, 230 characters:
+
+| file | lines |
+|---|---|
+| `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.dhtml/java/ru/myx/ae3/l2/dhtml/test/TestDhtml.java` | 55-59 |
+| `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.json/java/ru/myx/ae3/l2/json/test/TestJson.java` | 26-30 |
+| `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.xml/java/ru/myx/ae3/l2/xml/TestXml.java` | 26-30 |
+| `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.xls/java/ru/myx/ae3/l2/xls/TestXls.java` | 26-30 |
+| `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.text/java/ru/myx/ae3/l2/text/TestText.java` | 25-29 |
+| `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.swt/java/ru/myx/ae3/l2/swt/TestSwt.java` | 21-25 |
+| `/Volumes/workspace/myx/ae3.test/test/ru/myx/ae3/l2/pdf/test/TestPdf.java` | 57-61 |
+| `/Volumes/workspace/myx/ae3.test/test/ru/myx/ae3/l2/pdf/test/TestPdf.java` | 68-72 |
+
+Two more blocks carry the same three-way shape and differ in their zero-argument arm:
+
+- `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.html/java/ru/myx/ae3/l2/html/test/TestHtml.java:44-48`, md5 `f364cc02a66e3a5cbc49c65a2dabac82`, 228 characters. It builds `new BaseNativeObject( "layout", "documentation-layouts" )` rather than calling `LayoutEngine.getDocumentation()`.
+- `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.awt/java/ru/myx/ae3/l2/awt/TestAwt.java:29-33`, md5 `02c53e00063928aa6e5fddf0eac5c71d`, 209 characters. It is the identical block with every pair of spaces inside the call parentheses collapsed, and it assigns to a variable declared on its own at `:27`.
+
+The family stops at those nine. Every `Test*.java` in the eleven `ae3.sys.pkg.l2.tgt.*` projects and in `ae3.test` was measured for `args.length` on 2026-11-19 18:50 +0200, and two files outside it hold an `args.length` test that is not this chooser: `TestXslTplCompile.java:92` uses it as a loop bound and `TestGuidBasics.java:161` tests `args.length > 0`. `TestServlet` holds none at all.
+
+An earlier version of this section said seven entries, and that `TestAwt` held no chooser. Both were wrong, and the instrument is what failed. `grep -rln 'final BaseObject text = args' --include='Test*.java' ae3.sys.pkg.l2.tgt.*` returns exactly 7 files. It misses `TestAwt`, whose declaration is a bare `BaseObject text;` on its own line, and it misses `TestPdf`, which lies outside `l2.tgt.*`. Widening it to the whole place returns 8, still short by `TestAwt`.
+
+`TestJson`'s and `TestText`'s projects hold no `MAGIC.md`, so their record is this section.
+
+On the `ws-myx.ae3-devel` side the family is smaller: seven projects, and no `l2.tgt.awt` or `l2.tgt.swt` among them. Those seven files hold 8 blocks, `TestPdf`'s two included, and `/Users/myx/Workspaces/ws-myx.ae3-devel/source/ae3/ae3.sys.pkg.l2.tgt.xml/java/ru/myx/ae3/l2/xml/TestXml.java:26-30` hashes to the same md5 as its `eclipse-ae3` twin.
+
+Measured 2026-11-19 17:26 +0200 on JDK 25.0.2. A probe re-implementing the chooser, against `/Volumes/workspace/myx/acm-cvs/sys-current/resources/doc/layouts/layouts.jsld`, answers zero arguments with `layout=documentation-layouts` and `content=BasePrimitiveUndefined`, one argument with `layout=document` and `content=BaseNativeArray`, and two arguments with the zero-argument answer again. The strict form returns the first two answers unchanged and throws `IllegalArgumentException` for the third.
+
+A repair aimed at one entry leaves the other eight as they are, so widening it is a scope decision and never a side effect of another item.
+
+## Three of the nine entries reach a window through their target context (measured 2026-11-19)
+
+Three of the nine entries that carry the argument-count chooser open a window without naming `Engine.createProcess` in their own file. A probe that greps for that call leaves them out.
+
+| entry | what opens | where |
+|---|---|---|
+| `TestAwt` | `this.root.setVisible( true )` | `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.awt/java/ru/myx/ae3/l2/awt/AwtTargetContext.java:91`, in `doFinish()` |
+| `TestSwt` | `this.shell.open()` then a blocking `loop()` | `/Volumes/workspace/myx/ae3.sys.pkg.l2.tgt.swt/java/ru/myx/ae3/l2/swt/SwtTargetContext.java:116` and `:117`, in `doFinish()` |
+| `TestJson` | `Engine.createProcess( this.file.getName(), null, this.file.getParentFile() )` | `/Volumes/workspace/myx/ae3.sdk/java/ru/myx/ae3/serve/file/ServeRequestExecuteFileOnReply.java:42`, in `apply` |
+
+All three are reached on a normal run. `TargetContextAbstract.transform` calls `this.doFinish()` at `/Volumes/workspace/myx/ae3.sdk/java/ru/myx/ae3/l2/TargetContextAbstract.java:589`, and each entry calls `transform` from `main()`. `TestJson` goes further: `JsonReplyTargetContext.doFinish()` calls `this.query.getResponseTarget().apply( reply )` at `:42` of its own file, which is the `apply` above.
+
+The `AwtTargetContext` constructor opens its `JFrame` at `:59` and `doFinish` shows it at `:91`. `SwtTargetContext` creates its `Shell` at `:82` and opens it at `:116`, then waits on `display.wait(0)` and pumps the SWT event loop, so a run of `TestSwt` does not return until the window is closed.
+
+So the population of entries that put a window on this host is nine, and the five with a literal `createProcess` are not the whole of it. Measured 2026-11-19 19:03 to 19:05 +0200 by source reading. No entry was run: the reading is of `main()`, `transform` and the two `doFinish` overrides, and the run itself was not observed.
+
+## The desktop launch guard needs an opt-in line this entry does not have (measured 2026-11-20)
+
+`Engine.createProcess` at `/Volumes/workspace/myx/ae3.api/java/ru/myx/ae3/Engine.java:274` opens a rendered file on the desktop. A launch guard ruled 2026-11-20 gates it on `ru.myx.ae3.properties.desktop.launch`, and an absent value refuses.
+
+None of the render entries can opt in today. Measured 2026-11-20 from 09:30 to 09:50 +0200:
+
+- `TestHtml.java:33-36` sets four properties before its first `Engine` touch at `:37`, and none of them is the launch key.
+- The Eclipse config naming `ru.myx.ae3.l2.html.test.TestHtml` holds no `ru.myx.ae3.properties` VM argument, and `.metadata` is unversioned.
+
+So an entry opts in through one `System.setProperty` line before its first `Engine` touch, and through nothing that already exists. The full measurement, covering all thirteen call sites and the seven render entries, is in `/Volumes/workspace/myx/ae3.api/MAGIC.md`, section `Desktop launch has thirteen call sites and no opt-in carrier in the tree (corrected 2026-11-20)`.
+
+## html.js exports the data-view reduction, measured 2026-11-25
+
+`ae3-packages/ae3.sys.l2.tgt.html/resources/lib/ae3/html.js` now carries `reduceDataViewGridHtml`, exported as `reduceDataViewGrid` on the module's own `HTML` object.
+
+- The reduction reads `layout.options` as well as `layout.fields` and `layout.values`.
+- A `link`-variant field becomes a real `{ layout : "link", href, title }` node, which `HtmlLayoutLink` renders as an anchor.
+- This module exports no `makeDataViewReply`, because no helper asks it for one. Its three siblings do, since their arms exist.
+
+The movement is `magic-coordinator`'s Option B ruling of 2026-11-25 13:20 +0200 on `task-20261124T1826Z-build-per-module-dataviewreply`. The text came from the xml skin's `ReduceDataViewGridHtmlFn.js`, which that change removed.
